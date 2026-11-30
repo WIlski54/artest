@@ -21,7 +21,7 @@ Schülerergebnissen, eigene App im App Store, WebXR.
   noch flüssig genug sein.
 - **Kein Build-Schritt, kein Server.** Reine HTML/CSS/JS-Dateien mit ES-Modulen. Bibliotheken
   werden als Dateien ins Repo gelegt (`lib/`), damit nichts von fremden CDNs abhängt.
-- **Würfel:** 7 cm Kante, passt als Faltnetz auf ein A4-Blatt. Schwarz-weiße ArUco-Codes.
+- **Würfel:** 6 cm Kante (ein Kreuznetz mit 7 cm wäre 28 × 21 cm und passt mit Druckrändern nicht auf A4). Faltnetz auf A4 quer. Schwarz-weiße ArUco-Codes.
 
 ## Technischer Ansatz
 
@@ -29,7 +29,7 @@ Eigene schlanke Erkennung mit **js-aruco2** + aktuellem **Three.js**.
 
 - Wörterbuch: `ARUCO_MIP_36h12` (robust, große Hamming-Distanz), Marker-IDs **0–5**, eine
   pro Würfelseite.
-- Marker auf der 7-cm-Seite: schwarzes Codefeld **5,6 cm**, umlaufend **0,7 cm** weißer Rand
+- Marker auf der 6-cm-Seite: schwarzes Codefeld **4,8 cm**, umlaufend **0,6 cm** weißer Rand
   (Ruhezone), damit benachbarte Seiten sich nicht stören.
 - Lage pro Marker über das in js-aruco2 enthaltene POSIT-Verfahren mit bekannter
   Markergröße. Die Brennweite der Kamera wird aus der Videobreite geschätzt
@@ -126,12 +126,12 @@ Bedienelemente groß genug für Finger (mind. 44 × 44 pt), gut lesbar über dem
 
 ## Druckvorlage
 
-- A4 hoch, Würfelnetz in Kreuzform, 7 cm Kante, Marker 0–5 auf den Seiten, Klebelaschen,
+- A4 quer, Würfelnetz in Kreuzform, 6 cm Kante, Marker 0–5 auf den Seiten, Klebelaschen,
   Schnitt- und Falzlinien, kleiner Titel am Rand.
 - Hinweis auf der Vorlage: „In Originalgröße (100 %) drucken · mattes Papier, am besten
   Karton“. Ein 5-cm-Kontrollmaß zum Nachmessen.
-- Zweite Seite: die 6 Marker einzeln (je 7 × 7 cm mit Rand) zum Aufkleben auf einen fertigen
-  Holzwürfel.
+- Zweite Seite: die 6 Marker einzeln (je 6 × 6 cm mit Rand) zum Aufkleben auf einen fertigen 6-cm-
+  Holzwürfel. Anordnung wie im Kreuz, damit klar ist, welche Seite wohin gehört.
 - Die Vorlage wird im Browser erzeugt (SVG) und über den Druckdialog gedruckt.
 
 ## Galerie / Lehrerbereich (`index.html`)
