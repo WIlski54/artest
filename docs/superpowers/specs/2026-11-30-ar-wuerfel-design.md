@@ -67,57 +67,68 @@ Abhängigkeit zum Browser und werden mit `node --test` geprüft.
 - Prüfmodus: an jede AR-Adresse `&debug=1` anhängen → zeigt erkannte Marker (Umrisse, IDs),
   Bilder pro Sekunde, geschätzte Brennweite mit Regler.
 
-## Objekt-Format
+## Objekt-Format (Meilenstein 2)
 
-Jedes Objekt ist ein Ordner `objekte/<name>/`. Alle Objekte stehen in `objekte/liste.json`
-(Reihenfolge = Reihenfolge in der Galerie).
+Jedes Objekt ist ein Ordner `objekte/<name>/`, aufgerufen über `ar.html?objekt=<name>`.
+Alle Objekte stehen in `objekte/liste.json` (Reihenfolge = Galerie, ab Meilenstein 3).
+
+| Datei | Inhalt | Entsteht |
+|---|---|---|
+| `modell.glb` | 3D-Modell, Einheit cm, y oben, vorne = +z, Unterkante y = 0, mittig in x/z. Jedes Teil ist ein eigenes Mesh mit eindeutigem Namen. | Blender-Skript `tools/blender/<name>_export.py` |
+| `anker.json` | berechnete Punkte: `{ "punkte": { id: { "netz", "position": [x,y,z], "normale": [x,y,z] } }, "achsen": { id: [[x,y,z],[x,y,z]] } }` | dasselbe Skript |
+| `objekt.json` | Texte und Verhalten (von Hand geschrieben) | Claude/Stephan |
 
 ```json
-// objekte/liste.json
-["testobjekt", "herz"]
-```
-
-```json
-// objekte/herz/objekt.json
 {
-  "titel": "Das menschliche Herz",
-  "fach": "Biologie",
-  "beschreibung": "Aufbau des Herzens mit Vorhöfen und Kammern",
-  "quelle": "modell.glb",          // oder "bauen.js"
-  "groesse": 2.0,                   // Ausdehnung in Würfelkanten (1 = so groß wie der Würfel)
-  "anker": "mitte",                 // "mitte" (umschließt den Würfel) oder "oben" (steht auf der Oberseite)
-  "drehung": [0, 0, 0],             // Grundausrichtung in Grad
-  "beschriftungen": [
-    { "id": "lv", "text": "linker Vorhof", "punkt": [0.3, 0.5, 0.1],
-      "info": "Hier kommt sauerstoffreiches Blut aus der Lunge an." }
+  "titel": "Der menschliche Schädel",
+  "fach": "Biologie", "stufe": "Jahrgang 9/10",
+  "quelle": { "text": "BodyParts3D, © The Database Center for Life Science",
+              "lizenz": "CC BY-SA 2.1 JP", "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" },
+  "modell": "modell.glb",
+  "groesse": 1.4,                       // Länge (größte waagerechte Ausdehnung) in Würfelkanten
+  "sockel": "podest",
+  "gruppen": { "hirnschaedel": "Hirnschädel", "gesichtsschaedel": "Gesichtsschädel" },
+  "teile": [
+    { "id": "stirnbein", "name": "Stirnbein", "latein": "Os frontale", "gruppe": "hirnschaedel",
+      "netze": ["stirnbein"], "info": "…" }
+  ],
+  "punkte": [
+    { "id": "augenhoehle", "name": "Augenhöhle", "latein": "Orbita", "info": "…" }
   ],
   "schritte": [
-    { "titel": "Blut strömt in die Vorhöfe", "animation": "fuellen", "zeigen": ["lv"] }
+    { "titel": "Überblick" },
+    { "titel": "Hirn- und Gesichtsschädel", "faerben": { "hirnschaedel": "#e0a040", "gesichtsschaedel": "#4a90d9" },
+      "bereiche": [ { "text": "Hirnschädel", "punkt": "bereich_hirn" } ] },
+    { "titel": "Knochen auseinander", "explosion": 0.6 },
+    { "titel": "Unterkiefer öffnen", "drehen": { "netze": ["unterkiefer", "zaehne_unten"], "achse": "kiefergelenk", "winkel": 25 } }
   ]
 }
 ```
 
-- Die Kommentare (`// …`) stehen nur zur Erklärung hier; in den echten Dateien ist es
-  reines JSON ohne Kommentare.
-- Standardwerte, wenn ein Feld fehlt: `groesse` 1,2 · `anker` "mitte" · `drehung` [0, 0, 0] ·
-  `sockel` keiner.
+- Kommentare (`// …`) nur hier zur Erklärung; die echten Dateien sind reines JSON.
+- Standardwerte: `groesse` 1,2 · `sockel` keiner · `schritte` nur „Überblick“.
+- **Teile** fassen Meshes zusammen (z. B. linkes und rechtes Scheitelbein = ein Teil). Ein Etikett
+  erscheint an jedem Mesh, das in `anker.json` einen Punkt mit seiner Mesh-Id hat.
+- **Punkte** sind Strukturen ohne eigenes Mesh (Augenhöhle, Hinterhauptsloch …); ihre Lage steht
+  unter derselben Id in `anker.json`.
+- **Etiketten** sind HTML-Elemente über dem 3D-Bild. Sie werden ausgeblendet, wenn ihre Normale
+  von der Kamera wegzeigt; verdeckte Etiketten erkennt ein Strahltest, der pro Bild nur für ein
+  Etikett läuft (reihum), damit ältere iPads nicht ausgebremst werden.
+- **Antippen** eines Meshes hebt das Teil hervor und öffnet die Infokarte; Antippen eines Etiketts
+  ebenso. Das Blender-Skript wählt Ankerpunkte so, dass sie von außen sichtbar sind.
+- **Schritte** setzen einen Zielzustand, zu dem in ca. 1,5 s übergeblendet wird:
+  `faerben` (Gruppe → Farbe, dazu große `bereiche`-Etiketten), `explosion` (jedes Mesh rückt um
+  Faktor × Abstand seiner Mitte von der Objektmitte nach außen; das Objekt hebt sich dabei so weit,
+  dass nichts in den Sockel ragt), `drehen` (Meshes drehen sich um eine Achse aus `anker.json`).
+- **Quelle** wird im Startbildschirm und über einen Info-Knopf angezeigt (Pflicht bei CC-Lizenzen).
+- Die bisherigen Demo-Objekte (`haus`, `wasser`) bleiben als Code-Objekte erhalten.
+
 - Grundidee (nach den iPad-Tests festgelegt): Die Schüler sehen das Objekt **anstelle** des
   Würfels. Das Objekt ist undurchsichtig und etwas größer als der Würfel (ca. 1,1–1,3 Kanten),
   sodass es ihn umhüllt und verdeckt – ohne Zusatzrechnung, genauso flüssig wie ein Objekt
   auf dem Würfel. Schmale Objekte bekommen einen Sockel (siehe unten).
 - `sockel`: "podest" (Stein), "erde" (Erdscholle mit Gras) oder "holz" (Holzkiste). Der Sockel
   ist ein Block von 1,12 Kanten, der den Würfel umschließt; das Objekt steht auf seiner Oberseite.
-- `punkt` ist in Modellkoordinaten nach dem Einpassen auf `groesse` angegeben (−0,5 … 0,5
-  pro Achse bezogen auf die Objektgröße).
-- `schritte[].animation` ist der Name eines Animations-Clips aus der `.glb` **oder** einer
-  Funktion, die `bauen.js` bereitstellt. Fehlt `schritte`, wird die Schritt-Steuerung
-  ausgeblendet. Fehlt `beschriftungen`, wird der Beschriftungs-Knopf ausgeblendet.
-- `bauen.js` exportiert `export default function bauen(THREE) { return { gruppe, animationen } }`.
-- Antippen: Ein Tipp auf das Objekt trifft per Raycast den nächstgelegenen Beschriftungs-
-  punkt (oder das Etikett) und öffnet dessen Infokarte.
-
-Ein neues Objekt braucht nur einen neuen Ordner und einen Eintrag in `liste.json`. Die App
-selbst wird dafür nicht geändert.
 
 ### Verworfen: Tarnkappe
 
