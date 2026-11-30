@@ -36,6 +36,20 @@ export class Erkennung {
     this.posit = null;
   }
 
+  // Lage eines bereits gefundenen Markers bei einem anderen Brennweiten-Faktor (für die Kalibrierung).
+  markerLageFuer(marker, breite, hoehe, faktor) {
+    if (!this.positProFaktor) this.positProFaktor = new Map();
+    const schluessel = `${faktor}|${breite}`;
+    let posit = this.positProFaktor.get(schluessel);
+    if (!posit) {
+      posit = new POS.Posit(MARKER_CM, faktor * breite);
+      this.positProFaktor.set(schluessel, posit);
+    }
+    const pose = posit.pose(marker.ecken.map((c) => ({ x: c.x - breite / 2, y: hoehe / 2 - c.y })));
+    if (!(pose.bestError >= 0)) return null;
+    return markerLageAusPosit(pose.bestRotation, pose.bestTranslation);
+  }
+
   // quelle: <video>, <canvas> oder <img>. Gibt { marker, breite, hoehe } zurück; Ecken in Bildpixeln.
   analysiere(quelle) {
     const { w: qw, h: qh } = quelleMasse(quelle);

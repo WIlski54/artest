@@ -12,6 +12,7 @@ import { KANTE_CM } from './wuerfel-geometrie.js';
 import { ladeObjektDaten, baueObjekt } from './objekt-lader.js';
 import { Schritte } from './schritte.js';
 import { Etiketten } from './etiketten.js';
+import { BrennweitenKalibrierung } from './brennweite.js';
 
 const $ = (id) => document.getElementById(id);
 const PARAMETER = new URLSearchParams(location.search);
@@ -31,6 +32,7 @@ let objekt = null;     // aufgebautes Objekt (Netze, Anker …)
 let schritte = null;
 let etiketten = null;
 let bereichEtiketten = null;
+let kalibrierung = null; // misst die Brennweite automatisch ein (siehe brennweite.js)
 let lage = { sichtbar: false, seiten: 0 };
 let letzteErkennung = 0;
 let letzterFrame = 0;
@@ -67,12 +69,23 @@ async function vorbereiten() {
 
 // ---------- Hilfen ----------
 
+// Gespeicherter Brennweiten-Faktor dieses Geräts oder null, wenn noch keiner eingemessen ist.
 function leseBrennweite() {
   try {
     const v = parseFloat(localStorage.getItem(SPEICHER_BRENNWEITE));
-    return v >= 0.6 && v <= 1.6 ? v : 1;
+    return v >= 0.6 && v <= 1.6 ? v : null;
   } catch {
-    return 1;
+    return null;
+  }
+}
+
+function setzeBrennweite(v) {
+  erkennung.setzeBrennweiteFaktor(v);
+  speichereBrennweite(v);
+  anpassen();
+  if (DEBUG) {
+    $('brennweite').value = String(v);
+    $('brennweite-wert').textContent = v.toFixed(2);
   }
 }
 
@@ -184,10 +197,14 @@ function schleife(t) {
     const ergebnis = erkennung.analysiere(video);
     if (erkennung.canvas.width !== breiteVorher || erkennung.canvas.height !== hoeheVorher) anpassen();
     buehne.kamerabildNeu();
+    kalibrierung.sammle(ergebnis, t);
     lage = tracker.update(ergebnis.marker, t);
     zuletztMarker = ergebnis.marker;
     if (DEBUG) zeichneDebug(ergebnis);
   }
+
+  const neueBrennweite = kalibrierung.schritt(); // ein Kandidat pro Bild
+  if (neueBrennweite) setzeBrennweite(neueBrennweite);
 
   schritte?.tick(dt);
   buehne.zeigeLage(lage, dt);
@@ -206,7 +223,8 @@ function schleife(t) {
   if (DEBUG) {
     $('debug-text').textContent =
       `${fps} Bilder/s · Seiten: ${lage.seiten} · Marker: ${zuletztMarker.map((m) => m.id).join(',') || '–'} · ` +
-      `Bild ${erkennung.canvas.width}×${erkennung.canvas.height}`;
+      `Bild ${erkennung.canvas.width}×${erkennung.canvas.height} · ` +
+      `Brennweite ${erkennung.brennweiteFaktor.toFixed(2)} (eingemessen: ${kalibrierung.runden}×, Proben ${kalibrierung.proben.length})`;
   }
 }
 
@@ -218,10 +236,9 @@ function richtePruefmodusEin() {
   $('brennweite-wert').textContent = erkennung.brennweiteFaktor.toFixed(2);
   regler.addEventListener('input', () => {
     const v = Number(regler.value);
-    erkennung.setzeBrennweiteFaktor(v);
-    speichereBrennweite(v);
-    $('brennweite-wert').textContent = v.toFixed(2);
-    anpassen();
+    kalibrierung.faktor = v; // Handeinstellung ist Ausgangspunkt für das weitere Einmessen
+    kalibrierung.bekannt = true;
+    setzeBrennweite(v);
   });
 }
 
@@ -283,7 +300,13 @@ $('start-knopf').addEventListener('click', async () => {
     $('ar').classList.toggle('studio', studio);
     $('modus-knopf').textContent = studio ? 'Kamera' : 'Studio';
   });
-  erkennung.setzeBrennweiteFaktor(leseBrennweite());
+  const gespeichert = leseBrennweite();
+  erkennung.setzeBrennweiteFaktor(gespeichert ?? 1);
+  kalibrierung = new BrennweitenKalibrierung({
+    poseFuer: (m, b, h, f) => erkennung.markerLageFuer(m, b, h, f),
+    start: gespeichert ?? 1,
+    bekannt: gespeichert !== null,
+  });
   if (DEBUG) {
     buehne.anker.add(baueHilfslinien(KANTE_CM));
     richtePruefmodusEin();
