@@ -53,3 +53,13 @@ test('bei Mehrdeutigkeit gewinnt die Lage, die zur vorherigen passt', () => {
   const lage = t.update([m], 33);
   assert.ok(quatWinkel(lage.quaternion, quatAusMatrix(EINHEIT)) < (10 * Math.PI) / 180);
 });
+
+test('Standard: verdeckter Würfel bleibt 1,2 s stehen (Finger auf dem Marker)', () => {
+  const t = new WuerfelTracker();
+  const pos = [1, 2, -35];
+  t.update([messung(0, { rot: EINHEIT, pos })], 0);
+  const waehrend = t.update([], 1100);
+  assert.equal(waehrend.sichtbar, true);
+  nahe(waehrend.position, pos, 1e-9);
+  assert.equal(t.update([], 1300).sichtbar, false);
+});

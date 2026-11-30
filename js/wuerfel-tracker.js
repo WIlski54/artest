@@ -5,7 +5,7 @@ import { OneEuro } from './glaettung.js';
 
 export class WuerfelTracker {
   constructor({
-    haltezeitMs = 500,
+    haltezeitMs = 1200, // so lange bleibt das Objekt stehen, wenn z. B. ein Finger den Marker verdeckt
     positionFilter = { minCutoff: 1.0, beta: 0.05 },
     drehFilter = { minCutoff: 1.0, beta: 0.5 },
   } = {}) {
