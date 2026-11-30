@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AR-Würfel – Druckvorlage</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  html, body { margin: 0; background: #e9edf2; font-family: system-ui, -apple-system, sans-serif; color: #1b232d; }
+  .leiste { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px; }
+  .leiste button { font: 600 1rem system-ui; padding: 10px 18px; border: 0; border-radius: 8px; background: #2f81f7; color: #fff; }
+  .seite { display: block; width: calc(100% - 32px); max-width: 1100px; height: auto; margin: 0 auto 24px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  @media print {
+    html, body { background: #fff; }
+    .leiste { display: none; }
+    .seite { width: 297mm; height: 210mm; max-width: none; margin: 0; box-shadow: none; break-after: page; }
+  }
+</style>
+<script src="lib/aruco/cv.js"></script>
+<script src="lib/aruco/aruco.js"></script>
+</head>
+<body>
+<div class="leiste">
+  <button type="button" id="drucken">Drucken</button>
+  <span>In Originalgröße (100 %) drucken, nicht „an Seite anpassen“. Danach das Kontrollmaß nachmessen: genau 5 cm.</span>
+</div>
+<svg class="seite" id="seite1" viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg"></svg>
+<svg class="seite" id="seite2" viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg"></svg>
+<script type="module">
+import { KANTE_CM, SEITEN } from './js/wuerfel-geometrie.js';
+
+const K = KANTE_CM * 10; // Kante in mm
+const LASCHE = 9;        // Laschentiefe in mm
+const woerterbuch = new AR.Dictionary('ARUCO_MIP_36h12');
+
+// Lage im Kreuznetz (Spalte sp, Zeile z) – passend zu SEITEN in wuerfel-geometrie.js.
+const NETZ = { 3: [0, 1], 0: [1, 1], 1: [2, 1], 2: [3, 1], 4: [1, 0], 5: [1, 2] };
+// Laschen: [Marker-ID, Kante] mit Kanten n/o/s/w (oben/rechts/unten/links auf dem Papier).
+const LASCHEN = [[3, 'n'], [1, 'n'], [2, 'n'], [3, 's'], [1, 's'], [2, 's'], [2, 'o']];
+const NACHBAR = { n: [0, -1], o: [1, 0], s: [0, 1], w: [-1, 0] };
+
+function kante(x, y, r) {
+  return { n: [x, y, x + K, y], o: [x + K, y, x + K, y + K], s: [x + K, y + K, x, y + K], w: [x, y + K, x, y] }[r];
+}
+
+function lasche([x1, y1, x2, y2], r) {
+  const [nx, ny] = NACHBAR[r];
+  const ux = Math.sign(x2 - x1), uy = Math.sign(y2 - y1);
+  const p = [
+    [x1, y1],
+    [x1 + nx * LASCHE + ux * LASCHE, y1 + ny * LASCHE + uy * LASCHE],
+    [x2 + nx * LASCHE - ux * LASCHE, y2 + ny * LASCHE - uy * LASCHE],
+    [x2, y2],
+  ];
+  const mx = (x1 + x2) / 2 + nx * LASCHE / 2, my = (y1 + y2) / 2 + ny * LASCHE / 2 + 1;
+  return `<polygon points="${p.map((q) => q.join(',')).join(' ')}" fill="#eef1f4" stroke="#000" stroke-width="0.3"/>` +
+    `<text x="${mx}" y="${my}" font-size="2.6" text-anchor="middle" fill="#667">kleben</text>`;
+}
+
+function netz(ox, oy, mitLaschen) {
+  let s = '';
+  const besetzt = new Set(Object.values(NETZ).map(([a, b]) => a + ',' + b));
+  for (const [id, [sp, z]] of Object.entries(NETZ)) {
+    const x = ox + sp * K, y = oy + z * K;
+    s += woerterbuch.generateSVG(Number(id)).replace('<svg ', `<svg x="${x}" y="${y}" width="${K}" height="${K}" `);
+    s += `<text x="${x + K - 2}" y="${y + K - 1.8}" font-size="2.2" text-anchor="end" fill="#999">${id} ${SEITEN[id].name}</text>`;
+    for (const r of ['n', 'o', 's', 'w']) {
+      const [dx, dz] = NACHBAR[r];
+      const hatLasche = LASCHEN.some(([lid, lr]) => lid === Number(id) && lr === r);
+      const falz = mitLaschen && (besetzt.has(sp + dx + ',' + (z + dz)) || hatLasche);
+      const [x1, y1, x2, y2] = kante(x, y, r);
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${falz ? '#777' : '#000'}" stroke-width="0.3"${falz ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+      if (mitLaschen && hatLasche) s += lasche([x1, y1, x2, y2], r);
+    }
+  }
+  return s;
+}
+
+function texte(x, y, zeilen) {
+  return zeilen.map(([t, g], i) => `<text x="${x}" y="${y + i * 6}" font-size="${g}" fill="#1b232d" font-family="system-ui, sans-serif">${t}</text>`).join('');
+}
+
+function kontrollmass(x, y) {
+  return `<line x1="${x}" y1="${y}" x2="${x + 50}" y2="${y}" stroke="#000" stroke-width="0.4"/>` +
+    `<line x1="${x}" y1="${y - 2}" x2="${x}" y2="${y + 2}" stroke="#000" stroke-width="0.4"/>` +
+    `<line x1="${x + 50}" y1="${y - 2}" x2="${x + 50}" y2="${y + 2}" stroke="#000" stroke-width="0.4"/>` +
+    `<text x="${x}" y="${y + 6}" font-size="3.2" font-family="system-ui, sans-serif">Kontrollmaß: genau 5 cm</text>`;
+}
+
+// Seite 1: Faltnetz
+const ox1 = (297 - (4 * K + LASCHE)) / 2, oy1 = (210 - 3 * K) / 2;
+document.getElementById('seite1').innerHTML =
+  netz(ox1, oy1, true) +
+  texte(ox1 + 2 * K + 2, oy1 + 8, [
+    ['AR-Würfel · Faltvorlage', 6],
+    ['In Originalgröße (100 %) drucken, mattes Papier/Karton.', 3.2],
+    ['Außen ausschneiden, gestrichelt falten,', 3.2],
+    ['Laschen innen festkleben.', 3.2],
+  ]) +
+  kontrollmass(ox1 + 2 * K + 4, oy1 + 2 * K + 26);
+
+// Seite 2: Einzelmarker für einen fertigen 6-cm-Würfel
+const ox2 = (297 - 4 * K) / 2, oy2 = (210 - 3 * K) / 2;
+document.getElementById('seite2').innerHTML =
+  netz(ox2, oy2, false) +
+  texte(ox2 + 2 * K + 2, oy2 + 8, [
+    ['AR-Würfel · Einzelne Marker (6-cm-Würfel)', 4.6],
+    ['Quadrate ausschneiden und so aufkleben, wie sie', 3.2],
+    ['im Kreuz liegen: Kanten, die sich im Kreuz', 3.2],
+    ['berühren, berühren sich auch auf dem Würfel.', 3.2],
+  ]) +
+  kontrollmass(ox2 + 2 * K + 4, oy2 + 2 * K + 26);
+
+document.getElementById('drucken').addEventListener('click', () => window.print());
+</script>
+</body>
+</html>
