@@ -99,19 +99,11 @@ Jedes Objekt ist ein Ordner `objekte/<name>/`. Alle Objekte stehen in `objekte/l
 
 - Die Kommentare (`// …`) stehen nur zur Erklärung hier; in den echten Dateien ist es
   reines JSON ohne Kommentare.
-- Standardwerte, wenn ein Feld fehlt: `groesse` 2,0 · `anker` "mitte" · `drehung` [0, 0, 0] ·
+- Standardwerte, wenn ein Feld fehlt: `groesse` 1,2 · `anker` "mitte" · `drehung` [0, 0, 0] ·
   `tarnkappe` true.
-- Grundidee (nach dem ersten iPad-Test festgelegt): Die Schüler sehen das Objekt **anstelle**
-  des Würfels, nicht darauf. Darum ist `anker` "mitte" der Normalfall.
-
-### Tarnkappe
-
-Über den echten Würfel wird eine etwas größere unsichtbare Hülle (1,12 × Kantenlänge)
-gezeichnet, und zwar vor dem Objekt. Ihr Shader füllt jede Stelle mit dem Kamerabild, das
-knapp außerhalb des Würfelumrisses liegt: radial vom Würfelmittelpunkt nach außen,
-über mehrere Punkte gemittelt, also unscharf. Dadurch verschwindet der Würfel samt Markern
-optisch im Hintergrund, und das Objekt liegt darüber. Halten Finger den Würfel, werden auch sie
-unter der Hülle verwischt. Pro Objekt abschaltbar mit `"tarnkappe": false`.
+- Grundidee (nach den iPad-Tests festgelegt): Die Schüler sehen das Objekt **anstelle** des
+  Würfels, und der Würfel ist ganz ausgeblendet. Das Objekt hat darum etwa Würfelgröße, damit
+  es beim Drehen im Bild bleibt. `anker` "mitte" ist der Normalfall.
 - `punkt` ist in Modellkoordinaten nach dem Einpassen auf `groesse` angegeben (−0,5 … 0,5
   pro Achse bezogen auf die Objektgröße).
 - `schritte[].animation` ist der Name eines Animations-Clips aus der `.glb` **oder** einer
@@ -123,6 +115,18 @@ unter der Hülle verwischt. Pro Objekt abschaltbar mit `"tarnkappe": false`.
 
 Ein neues Objekt braucht nur einen neuen Ordner und einen Eintrag in `liste.json`. Die App
 selbst wird dafür nicht geändert.
+
+### Tarnkappe
+
+Über den echten Würfel wird ein Kasten von 1,15 × Kantenlänge gezeichnet, und zwar vor dem
+Objekt (Reserve für Bewegung und Papierkanten). Jedes Bild wird sein Umriss auf dem Bildschirm
+als konvexes Vieleck berechnet (`konvexeHuelle` der 8 projizierten Ecken). Der Shader füllt
+jede Stelle mit dem Kamerabild knapp außerhalb dieses Umrisses: radial vom Würfelmittelpunkt
+nach außen, über mehrere Punkte gemittelt, also unscharf. Als Bild dient das kleine
+Erkennungsbild (480 px breit, nur bei neuer Erkennung hochgeladen). Das volle Kamerabild in jedem
+Bild als Textur hochzuladen, hat das Schul-iPad spürbar ausgebremst. So verschwindet der Würfel
+samt Markern, und das Objekt liegt darüber. Finger am Würfel werden unter dem Kasten verwischt.
+Pro Objekt abschaltbar mit `"tarnkappe": false`, zum Vergleich auch über `?tarnkappe=0`.
 
 ## Bedienung (Schüler)
 
@@ -158,7 +162,8 @@ Bedienelemente groß genug für Finger (mind. 44 × 44 pt), gut lesbar über dem
 
 - Erkennung auf verkleinertem Bild (ca. 480 px Breite), nicht auf dem vollen Video.
 - Erkennung höchstens ca. 30-mal pro Sekunde, Darstellung so oft wie möglich.
-- Render-Auflösung begrenzt (`devicePixelRatio` max. 2, auf schwachen Geräten 1).
+- Render-Auflösung begrenzt (`devicePixelRatio` max. 1,5).
+- Keine großen Texturen pro Bild hochladen (siehe Tarnkappe).
 - Modelle: Richtwert unter 50.000 Dreiecke und unter 5 MB pro `.glb`.
 - Bei dauerhaft unter 20 Bildern pro Sekunde schaltet die App automatisch auf niedrigere
   Qualität (keine Schatten, geringere Auflösung).

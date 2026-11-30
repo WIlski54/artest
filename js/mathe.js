@@ -97,3 +97,22 @@ export function vecMittel(liste) {
   }
   return summe.map((c) => c / gewicht);
 }
+
+// Konvexe Hülle von 2D-Punkten [[x,y], …] (Andrew's Monotone Chain), gegen den Uhrzeigersinn,
+// ohne Punkte auf geraden Kanten.
+export function konvexeHuelle(punkte) {
+  const p = punkte.map((q) => [q[0], q[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const kreuz = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const unten = [];
+  for (const q of p) {
+    while (unten.length >= 2 && kreuz(unten[unten.length - 2], unten[unten.length - 1], q) <= 0) unten.pop();
+    unten.push(q);
+  }
+  const oben = [];
+  for (const q of p.slice().reverse()) {
+    while (oben.length >= 2 && kreuz(oben[oben.length - 2], oben[oben.length - 1], q) <= 0) oben.pop();
+    oben.push(q);
+  }
+  return unten.slice(0, -1).concat(oben.slice(0, -1));
+}

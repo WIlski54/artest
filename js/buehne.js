@@ -1,5 +1,9 @@
-// Three.js-Szene, deren Kamera zur Erkennung passt. Einheit: cm. Der Anker ist die Würfelmitte.
+// Three.js-Szene, deren Kamera zur Erkennung passt. Einheit: cm.
+// anker = Würfelmitte (folgt dem Tracker), inhalt = das Objekt (wird beim Erscheinen eingeblendet).
 import * as THREE from 'three';
+import { konvexeHuelle } from './mathe.js';
+
+const MAX_PIXELDICHTE = 1.5; // schont ältere iPads
 
 export class Buehne {
   constructor(canvas) {
@@ -11,6 +15,8 @@ export class Buehne {
     this.kamera = new THREE.PerspectiveCamera(50, 4 / 3, 1, 2000);
     this.anker = new THREE.Group();
     this.anker.visible = false;
+    this.inhalt = new THREE.Group();
+    this.anker.add(this.inhalt);
     this.szene.add(this.anker);
     this.szene.add(new THREE.HemisphereLight(0xffffff, 0x404858, 1.0));
     const sonne = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -26,7 +32,7 @@ export class Buehne {
     this.kamera.fov = (2 * Math.atan(bildHoehe / 2 / brennweitePx) * 180) / Math.PI;
     this.kamera.aspect = bildBreite / bildHoehe;
     this.kamera.updateProjectionMatrix();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXELDICHTE);
     const abdeckung = Math.max(anzeigeBreite / bildBreite, anzeigeHoehe / bildHoehe);
     const w = Math.round(bildBreite * abdeckung * dpr);
     const h = Math.round(bildHoehe * abdeckung * dpr);
@@ -34,28 +40,37 @@ export class Buehne {
     if (this.tarnkappe) this.tarnkappe.material.uniforms.uAufloesung.value.set(w, h);
   }
 
-  // huelle: Ergebnis von baueTarnkappe. Wird am Anker befestigt und jedes Bild nachgeführt.
+  // huelle: Ergebnis von baueTarnkappe. Sitzt am Anker (nicht mitskaliert) und wird jedes Bild nachgeführt.
   setzeTarnkappe(huelle) {
     this.tarnkappe = huelle;
     this.anker.add(huelle);
     huelle.material.uniforms.uAufloesung.value.set(this.canvas.width, this.canvas.height);
   }
 
-  aktualisiereTarnkappe() {
-    if (!this.tarnkappe || !this.anker.visible) return;
-    const p = this.anker.position; // Kamera im Ursprung, schaut nach −z
-    const abstand = p.length();
-    if (-p.z <= 0.1) return;
-    const ndc = p.clone().project(this.kamera);
-    const u = this.tarnkappe.material.uniforms;
-    u.uMitte.value.set((ndc.x + 1) / 2, (ndc.y + 1) / 2);
-    const tanHalb = Math.tan(THREE.MathUtils.degToRad(this.kamera.fov / 2));
-    const sinus = Math.min((this.tarnkappe.userData.radiusCm * this.anker.scale.x) / abstand, 0.99);
-    const rNdcY = Math.tan(Math.asin(sinus)) / tanHalb; // Kugelumriss als Kreis
-    u.uRadius.value.set(rNdcY / 2 / this.kamera.aspect, rNdcY / 2);
+  // Nach jedem neuen Erkennungsbild aufrufen, damit die Tarnkappe das aktuelle Bild verwendet.
+  kamerabildNeu() {
+    if (this.tarnkappe) this.tarnkappe.userData.textur.needsUpdate = true;
   }
 
-  // lage: Ergebnis von WuerfelTracker.update. Blendet über ca. 150 ms ein bzw. aus.
+  aktualisiereTarnkappe() {
+    if (!this.tarnkappe || !this.anker.visible) return;
+    if (-this.anker.position.z <= 1) return; // Kamera schaut nach −z
+    this.anker.updateMatrixWorld(true);
+    const w = this.canvas.width, h = this.canvas.height;
+    const zuPixel = (v) => {
+      const n = v.project(this.kamera);
+      return [((n.x + 1) / 2) * w, ((n.y + 1) / 2) * h];
+    };
+    const ecken = this.tarnkappe.userData.ecken.map((e) => zuPixel(e.clone().applyMatrix4(this.tarnkappe.matrixWorld)));
+    const huelle = konvexeHuelle(ecken).slice(0, 8);
+    const u = this.tarnkappe.material.uniforms;
+    u.uAnzahl.value = huelle.length;
+    huelle.forEach((p, i) => u.uHuelle.value[i].set(p[0], p[1]));
+    const mitte = zuPixel(this.anker.position.clone());
+    u.uMitte.value.set(mitte[0], mitte[1]);
+  }
+
+  // lage: Ergebnis von WuerfelTracker.update. Das Objekt wächst über ca. 150 ms ein bzw. schrumpft aus.
   zeigeLage(lage, dtMs) {
     if (lage.sichtbar) {
       this.anker.position.fromArray(lage.position);
@@ -66,7 +81,7 @@ export class Buehne {
     if (Math.abs(ziel - this.einblendung) < 0.01) this.einblendung = ziel;
     this.anker.visible = this.einblendung > 0;
     const s = Math.max(this.einblendung, 0.001);
-    this.anker.scale.set(s, s, s);
+    this.inhalt.scale.set(s, s, s);
   }
 
   render() {

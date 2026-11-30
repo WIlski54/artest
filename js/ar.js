@@ -81,6 +81,7 @@ function schleife(t) {
     const hoeheVorher = erkennung.canvas.height;
     const ergebnis = erkennung.analysiere(video);
     if (erkennung.canvas.width !== breiteVorher || erkennung.canvas.height !== hoeheVorher) anpassen();
+    buehne.kamerabildNeu();
     lage = tracker.update(ergebnis.marker, t);
     zuletztMarker = ergebnis.marker;
     if (DEBUG) zeichneDebug(ergebnis);
@@ -135,8 +136,8 @@ $('start-knopf').addEventListener('click', async () => {
   }
   $('start').hidden = true;
   buehne = new Buehne($('buehne'));
-  if (TARNKAPPE) buehne.setzeTarnkappe(baueTarnkappe(video, KANTE_CM));
-  buehne.anker.add(baueTestobjekt(KANTE_CM));
+  if (TARNKAPPE) buehne.setzeTarnkappe(baueTarnkappe(erkennung.canvas, KANTE_CM));
+  buehne.inhalt.add(baueTestobjekt(KANTE_CM));
   if (DEBUG) {
     buehne.anker.add(baueHilfslinien(KANTE_CM));
     window.arPruefung = { buehne, erkennung, tracker }; // zum Untersuchen in der Konsole

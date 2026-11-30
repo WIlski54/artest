@@ -1,21 +1,23 @@
-// Testobjekt: ein Häuschen anstelle des Würfels. Die Wände umschließen den Würfel,
-// das Dach sitzt darüber, die Tür zeigt zur Seite 0 (vorne).
+// Testobjekt: ein Häuschen anstelle des Würfels, etwa so groß wie der Würfel.
+// Mittelpunkt = Würfelmitte, die Tür zeigt zur Seite 0 (vorne).
 import * as THREE from 'three';
 
 export function baueTestobjekt(kanteCm) {
-  const g = kanteCm * 2.2; // Grundmaß: Wände etwas größer als der Würfel
+  const k = kanteCm;
   const haus = new THREE.Group();
+  const boden = -0.65 * k; // Gesamthöhe 1,3 k, mittig um die Würfelmitte
 
-  const wand = new THREE.Mesh(new THREE.BoxGeometry(g * 0.6, g * 0.5, g * 0.6), new THREE.MeshStandardMaterial({ color: 0xf2e6c9 }));
-  const dach = new THREE.Mesh(new THREE.ConeGeometry(g * 0.52, g * 0.4, 4), new THREE.MeshStandardMaterial({ color: 0xc0392b, flatShading: true }));
-  dach.position.y = g * 0.25 + g * 0.2;
+  const wand = new THREE.Mesh(new THREE.BoxGeometry(k, 0.75 * k, k), new THREE.MeshStandardMaterial({ color: 0xf2e6c9 }));
+  wand.position.y = boden + 0.375 * k;
+  const dach = new THREE.Mesh(new THREE.ConeGeometry(0.85 * k, 0.55 * k, 4), new THREE.MeshStandardMaterial({ color: 0xc0392b, flatShading: true }));
+  dach.position.y = boden + 0.75 * k + 0.275 * k;
   dach.rotation.y = Math.PI / 4;
-  const tuer = new THREE.Mesh(new THREE.BoxGeometry(g * 0.12, g * 0.22, g * 0.02), new THREE.MeshStandardMaterial({ color: 0x5b3a1e }));
-  tuer.position.set(0, -g * 0.25 + g * 0.11, g * 0.3);
+  const tuer = new THREE.Mesh(new THREE.BoxGeometry(0.2 * k, 0.38 * k, 0.04 * k), new THREE.MeshStandardMaterial({ color: 0x5b3a1e }));
+  tuer.position.set(0, boden + 0.19 * k, 0.5 * k);
   const fensterMaterial = new THREE.MeshStandardMaterial({ color: 0x8ecae6, emissive: 0x1d3557, emissiveIntensity: 0.3 });
   for (const x of [-1, 1]) {
-    const fenster = new THREE.Mesh(new THREE.BoxGeometry(g * 0.02, g * 0.12, g * 0.12), fensterMaterial);
-    fenster.position.set(x * g * 0.3, g * 0.05, 0);
+    const fenster = new THREE.Mesh(new THREE.BoxGeometry(0.04 * k, 0.22 * k, 0.22 * k), fensterMaterial);
+    fenster.position.set(x * 0.5 * k, boden + 0.45 * k, 0);
     haus.add(fenster);
   }
   haus.add(wand, dach, tuer);
