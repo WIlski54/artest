@@ -1,4 +1,6 @@
-// Verdrahtet Kamera → Erkennung → Tracker → Bühne für ar.html. Prüfmodus mit ?debug=1.
+// Verdrahtet Kamera → Erkennung → Tracker → Bühne für ar.html.
+// ?objekt=<name>: Objekt aus objekte/<name>/ (oder Demo-Objekt haus/wasser). Prüfmodus mit ?debug=1.
+import * as THREE from 'three';
 import { starteKamera } from './kamera.js';
 import { Erkennung } from './erkennung.js';
 import { WuerfelTracker } from './wuerfel-tracker.js';
@@ -7,13 +9,16 @@ import { baueHilfslinien } from './hilfslinien.js';
 import { baueTarnkappe } from './tarnkappe.js';
 import { DEMO_OBJEKTE } from './demo-objekte.js';
 import { KANTE_CM } from './wuerfel-geometrie.js';
+import { ladeObjektDaten, baueObjekt } from './objekt-lader.js';
+import { Schritte } from './schritte.js';
+import { Etiketten } from './etiketten.js';
 
 const $ = (id) => document.getElementById(id);
 const PARAMETER = new URLSearchParams(location.search);
 const DEBUG = PARAMETER.get('debug') === '1';
 const TARNKAPPE = PARAMETER.get('tarnkappe') === '1'; // nur noch zum Vergleich
-const OBJEKT = DEMO_OBJEKTE[PARAMETER.get('objekt')] || DEMO_OBJEKTE.haus;
-$('start-titel').textContent = OBJEKT.titel;
+const NAME = PARAMETER.get('objekt') || 'haus';
+const DEMO = DEMO_OBJEKTE[NAME] || null;
 const ERKENNUNG_ABSTAND_MS = 33;
 const SPEICHER_BRENNWEITE = 'ar-wuerfel-brennweite';
 
@@ -21,11 +26,46 @@ const video = $('video');
 const erkennung = new Erkennung({ breite: 480 });
 const tracker = new WuerfelTracker();
 let buehne = null;
+let daten = null;      // aufbereitete objekt.json (nur Ordner-Objekte)
+let objekt = null;     // aufgebautes Objekt (Netze, Anker …)
+let schritte = null;
+let etiketten = null;
+let bereichEtiketten = null;
 let lage = { sichtbar: false, seiten: 0 };
 let letzteErkennung = 0;
 let letzterFrame = 0;
 let zuletztMarker = [];
 let fps = 0, fpsZaehler = 0, fpsStart = 0;
+
+// ---------- Startbildschirm ----------
+
+async function vorbereiten() {
+  if (DEMO) {
+    $('start-titel').textContent = DEMO.titel;
+    $('start-knopf').textContent = 'AR starten';
+    $('start-knopf').disabled = false;
+    return;
+  }
+  try {
+    daten = await ladeObjektDaten(NAME);
+    document.title = `${daten.titel} – AR-Würfel`;
+    $('start-titel').textContent = daten.titel;
+    $('start-untertitel').textContent = [daten.fach, daten.stufe].filter(Boolean).join(' · ');
+    if (daten.quelle) {
+      $('start-quelle').textContent = `Modell: ${daten.quelle.text} (${daten.quelle.lizenz})`;
+      $('start-quelle').hidden = false;
+    }
+    $('start-knopf').textContent = 'AR starten';
+    $('start-knopf').disabled = false;
+  } catch (e) {
+    $('start-titel').textContent = 'Objekt nicht gefunden';
+    $('start-fehler').textContent = `„${NAME}“ konnte nicht geladen werden. ${e.message}`;
+    $('start-fehler').hidden = false;
+    $('start-knopf').hidden = true;
+  }
+}
+
+// ---------- Hilfen ----------
 
 function leseBrennweite() {
   try {
@@ -73,6 +113,65 @@ function zeichneDebug(ergebnis) {
   }
 }
 
+// ---------- Infokarte ----------
+
+function zeigeKarte(name, latein, text, link) {
+  $('infokarte-name').textContent = name;
+  $('infokarte-latein').textContent = latein || '';
+  $('infokarte-latein').hidden = !latein;
+  const p = $('infokarte-text');
+  p.textContent = text || '';
+  if (link) {
+    const a = document.createElement('a');
+    a.href = link;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = link;
+    p.append(' ', a);
+  }
+  $('infokarte').hidden = false;
+}
+
+function zeigeInfo(id) {
+  const e = daten?.eintraege[id];
+  if (!e) return;
+  zeigeKarte(e.name, e.latein, e.info);
+  schritte?.hervorheben(e.art === 'teil' ? id : null);
+}
+
+function schliesseInfo() {
+  $('infokarte').hidden = true;
+  schritte?.hervorheben(null);
+}
+
+// ---------- Schritte ----------
+
+function zeigeSchritt() {
+  const s = schritte.schritt;
+  $('schritt-titel').textContent = `${schritte.index + 1}/${schritte.anzahl} · ${s.titel}`;
+  $('schritt-zurueck').disabled = schritte.index === 0;
+  $('schritt-vor').disabled = schritte.index === schritte.anzahl - 1;
+  bereichEtiketten.setze((s.bereiche || []).map((b) => ({ text: b.text, bezug: null, objekt: objekt.anker[b.punkt] })));
+}
+
+// ---------- Antippen ----------
+
+const strahl = new THREE.Raycaster();
+function tippe(ev) {
+  if (!objekt || ev.target.closest('button, .infokarte, .leiste')) return;
+  const canvas = $('buehne');
+  const r = $('ar').getBoundingClientRect();
+  const massstab = Math.max(r.width / canvas.width, r.height / canvas.height);
+  const dx = (r.width - canvas.width * massstab) / 2, dy = (r.height - canvas.height * massstab) / 2;
+  const cx = (ev.clientX - r.left - dx) / massstab, cy = (ev.clientY - r.top - dy) / massstab;
+  strahl.setFromCamera(new THREE.Vector2((cx / canvas.width) * 2 - 1, -((cy / canvas.height) * 2 - 1)), buehne.kamera);
+  const treffer = buehne.anker.visible ? strahl.intersectObjects(Object.values(objekt.netze), false)[0] : null;
+  if (treffer) zeigeInfo(daten.netzZuTeil[treffer.object.name]);
+  else schliesseInfo();
+}
+
+// ---------- Schleife ----------
+
 function schleife(t) {
   requestAnimationFrame(schleife);
   const dt = letzterFrame ? t - letzterFrame : 16;
@@ -90,8 +189,12 @@ function schleife(t) {
     if (DEBUG) zeichneDebug(ergebnis);
   }
 
+  schritte?.tick(dt);
   buehne.zeigeLage(lage, dt);
   buehne.render();
+  const sichtbar = lage.sichtbar && buehne.anker.visible;
+  etiketten?.aktualisiere(sichtbar);
+  bereichEtiketten?.aktualisiere(sichtbar);
   $('hinweis').classList.toggle('weg', lage.sichtbar);
 
   fpsZaehler++;
@@ -122,6 +225,39 @@ function richtePruefmodusEin() {
   });
 }
 
+async function richteObjektEin() {
+  objekt = await baueObjekt(NAME, daten, KANTE_CM);
+  buehne.inhalt.add(objekt.gruppe);
+  schritte = new Schritte(objekt);
+  etiketten = new Etiketten($('etiketten'), $('buehne'), buehne.kamera, { beiKlick: zeigeInfo });
+  etiketten.setze(daten.etiketten.map((e) => ({ text: e.text, bezug: e.bezug, objekt: objekt.anker[e.id] })), Object.values(objekt.netze));
+  etiketten.zeige(false);
+  bereichEtiketten = new Etiketten($('etiketten'), $('buehne'), buehne.kamera, { klasse: 'etikett bereich' });
+
+  const knopf = $('knopf-etiketten');
+  knopf.hidden = daten.etiketten.length === 0;
+  knopf.addEventListener('click', () => {
+    const an = knopf.getAttribute('aria-pressed') !== 'true';
+    knopf.setAttribute('aria-pressed', String(an));
+    etiketten.zeige(an);
+  });
+  if (schritte.anzahl > 1) {
+    $('schritt-steuerung').hidden = false;
+    $('schritt-zurueck').addEventListener('click', () => { schritte.gehe(schritte.index - 1); zeigeSchritt(); });
+    $('schritt-vor').addEventListener('click', () => { schritte.gehe(schritte.index + 1); zeigeSchritt(); });
+  }
+  zeigeSchritt();
+  if (daten.quelle) {
+    $('knopf-info').hidden = false;
+    $('knopf-info').addEventListener('click', () => {
+      schritte.hervorheben(null);
+      zeigeKarte('Quelle des Modells', daten.quelle.lizenz, daten.quelle.text, daten.quelle.url);
+    });
+  }
+  $('infokarte-zu').addEventListener('click', schliesseInfo);
+  $('ar').addEventListener('click', tippe);
+}
+
 $('start-knopf').addEventListener('click', async () => {
   $('start-knopf').disabled = true;
   $('start-fehler').hidden = true;
@@ -140,20 +276,33 @@ $('start-knopf').addEventListener('click', async () => {
   $('start').hidden = true;
   buehne = new Buehne($('buehne'));
   if (TARNKAPPE) buehne.setzeTarnkappe(baueTarnkappe(erkennung.canvas, KANTE_CM));
-  buehne.inhalt.add(OBJEKT.baue(KANTE_CM));
   buehne.studioGroesseCm = KANTE_CM * 1.8;
   $('modus-knopf').addEventListener('click', () => {
     const studio = buehne.modus !== 'studio';
     buehne.setzeModus(studio ? 'studio' : 'ar');
     $('ar').classList.toggle('studio', studio);
-    $('modus-knopf').textContent = studio ? 'Kamera-Ansicht' : 'Studio-Ansicht';
+    $('modus-knopf').textContent = studio ? 'Kamera' : 'Studio';
   });
+  erkennung.setzeBrennweiteFaktor(leseBrennweite());
   if (DEBUG) {
     buehne.anker.add(baueHilfslinien(KANTE_CM));
-    window.arPruefung = { buehne, erkennung, tracker }; // zum Untersuchen in der Konsole
+    richtePruefmodusEin();
   }
-  erkennung.setzeBrennweiteFaktor(leseBrennweite());
-  if (DEBUG) richtePruefmodusEin();
   window.addEventListener('resize', anpassen);
   requestAnimationFrame(schleife);
+
+  if (DEMO) {
+    buehne.inhalt.add(DEMO.baue(KANTE_CM));
+  } else {
+    $('hinweis').firstChild.textContent = 'Modell wird geladen …';
+    try {
+      await richteObjektEin();
+      $('hinweis').firstChild.textContent = 'Halte den Würfel ins Bild';
+    } catch (e) {
+      $('hinweis').firstChild.textContent = `Modell konnte nicht geladen werden: ${e.message}`;
+    }
+  }
+  if (DEBUG) window.arPruefung = { buehne, erkennung, tracker, objekt, schritte, etiketten };
 });
+
+vorbereiten();

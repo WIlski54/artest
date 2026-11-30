@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AR-Würfel</title>
 <link rel="stylesheet" href="css/ar.css">
-<script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js", "three/addons/": "./lib/three/addons/" } }</script>
 <script src="lib/aruco/cv.js"></script>
 <script src="lib/aruco/svd.js"></script>
 <script src="lib/aruco/posit1.js"></script>
@@ -14,18 +14,35 @@
 </head>
 <body>
 <section id="start" class="start">
-  <h1>AR-Würfel</h1>
-  <p id="start-titel">Häuschen</p>
-  <button id="start-knopf" type="button">AR starten</button>
+  <h1 id="start-titel">AR-Würfel</h1>
+  <p id="start-untertitel"></p>
+  <button id="start-knopf" type="button" disabled>Lädt …</button>
   <p id="start-fehler" class="fehler" hidden></p>
-  <p><a href="wuerfel-vorlage.html">Würfel-Vorlage drucken</a></p>
+  <p id="start-quelle" class="quelle" hidden></p>
+  <p><a href="index.html">Alle Objekte</a> · <a href="wuerfel-vorlage.html">Würfel-Vorlage drucken</a></p>
 </section>
 <section id="ar" class="ar" hidden>
   <video id="video" playsinline muted></video>
   <canvas id="buehne"></canvas>
   <canvas id="debug-ebene" hidden></canvas>
+  <div id="etiketten" class="etiketten-ebene"></div>
   <div id="hinweis" class="hinweis">Halte den Würfel ins Bild<small>Finger an die Kanten, nicht auf die Muster</small></div>
-  <button id="modus-knopf" class="modus-knopf" type="button">Studio-Ansicht</button>
+  <div id="infokarte" class="infokarte" hidden>
+    <button id="infokarte-zu" class="infokarte-zu" type="button" aria-label="Infokarte schließen">×</button>
+    <h2 id="infokarte-name"></h2>
+    <p id="infokarte-latein" class="latein"></p>
+    <p id="infokarte-text"></p>
+  </div>
+  <nav class="leiste">
+    <button id="knopf-etiketten" type="button" aria-pressed="false" hidden>Beschriftungen</button>
+    <div id="schritt-steuerung" class="schritt-steuerung" hidden>
+      <button id="schritt-zurueck" type="button" aria-label="Vorheriger Schritt">◀</button>
+      <span id="schritt-titel"></span>
+      <button id="schritt-vor" type="button" aria-label="Nächster Schritt">▶</button>
+    </div>
+    <button id="modus-knopf" type="button">Studio</button>
+    <button id="knopf-info" type="button" aria-label="Quelle" hidden>i</button>
+  </nav>
   <div id="debug-panel" class="debug-panel" hidden>
     <div id="debug-text">–</div>
     <label>Brennweite <input id="brennweite" type="range" min="0.6" max="1.6" step="0.02" value="1"> <span id="brennweite-wert">1.00</span></label>

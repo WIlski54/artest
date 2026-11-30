@@ -204,7 +204,8 @@ def main():
     setze("bereich_gesicht", "oberkiefer_r", pos, nor)
 
     # 5. Kiefergelenk: höchste Punkte im hinteren Viertel des Unterkiefers (oben berechnet)
-    achsen = {"kiefergelenk": [zu_gltf(kopf_l), zu_gltf(kopf_r)]}
+    # Achse von rechts nach links (+x in glTF): positiver Winkel öffnet den Mund (Kinn nach unten)
+    achsen = {"kiefergelenk": [zu_gltf(kopf_r), zu_gltf(kopf_l)]}
 
     os.makedirs(ZIEL, exist_ok=True)
     groesse = mx - mn
