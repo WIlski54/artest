@@ -17,6 +17,7 @@ export class Buehne {
     sonne.position.set(30, 60, 40);
     this.szene.add(sonne);
     this.einblendung = 0;
+    this.tarnkappe = null;
   }
 
   // bildBreite/-Hoehe und brennweitePx beziehen sich auf das Erkennungsbild;
@@ -30,6 +31,28 @@ export class Buehne {
     const w = Math.round(bildBreite * abdeckung * dpr);
     const h = Math.round(bildHoehe * abdeckung * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) this.renderer.setSize(w, h, false);
+    if (this.tarnkappe) this.tarnkappe.material.uniforms.uAufloesung.value.set(w, h);
+  }
+
+  // huelle: Ergebnis von baueTarnkappe. Wird am Anker befestigt und jedes Bild nachgeführt.
+  setzeTarnkappe(huelle) {
+    this.tarnkappe = huelle;
+    this.anker.add(huelle);
+    huelle.material.uniforms.uAufloesung.value.set(this.canvas.width, this.canvas.height);
+  }
+
+  aktualisiereTarnkappe() {
+    if (!this.tarnkappe || !this.anker.visible) return;
+    const p = this.anker.position; // Kamera im Ursprung, schaut nach −z
+    const abstand = p.length();
+    if (-p.z <= 0.1) return;
+    const ndc = p.clone().project(this.kamera);
+    const u = this.tarnkappe.material.uniforms;
+    u.uMitte.value.set((ndc.x + 1) / 2, (ndc.y + 1) / 2);
+    const tanHalb = Math.tan(THREE.MathUtils.degToRad(this.kamera.fov / 2));
+    const sinus = Math.min((this.tarnkappe.userData.radiusCm * this.anker.scale.x) / abstand, 0.99);
+    const rNdcY = Math.tan(Math.asin(sinus)) / tanHalb; // Kugelumriss als Kreis
+    u.uRadius.value.set(rNdcY / 2 / this.kamera.aspect, rNdcY / 2);
   }
 
   // lage: Ergebnis von WuerfelTracker.update. Blendet über ca. 150 ms ein bzw. aus.
@@ -47,6 +70,7 @@ export class Buehne {
   }
 
   render() {
+    this.aktualisiereTarnkappe();
     this.renderer.render(this.szene, this.kamera);
   }
 }

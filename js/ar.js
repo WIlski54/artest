@@ -3,11 +3,14 @@ import { starteKamera } from './kamera.js';
 import { Erkennung } from './erkennung.js';
 import { WuerfelTracker } from './wuerfel-tracker.js';
 import { Buehne } from './buehne.js';
-import { baueTestobjekt } from './testobjekt.js';
+import { baueTestobjekt, baueHilfslinien } from './testobjekt.js';
+import { baueTarnkappe } from './tarnkappe.js';
 import { KANTE_CM } from './wuerfel-geometrie.js';
 
 const $ = (id) => document.getElementById(id);
-const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+const PARAMETER = new URLSearchParams(location.search);
+const DEBUG = PARAMETER.get('debug') === '1';
+const TARNKAPPE = PARAMETER.get('tarnkappe') !== '0';
 const ERKENNUNG_ABSTAND_MS = 33;
 const SPEICHER_BRENNWEITE = 'ar-wuerfel-brennweite';
 
@@ -132,7 +135,12 @@ $('start-knopf').addEventListener('click', async () => {
   }
   $('start').hidden = true;
   buehne = new Buehne($('buehne'));
+  if (TARNKAPPE) buehne.setzeTarnkappe(baueTarnkappe(video, KANTE_CM));
   buehne.anker.add(baueTestobjekt(KANTE_CM));
+  if (DEBUG) {
+    buehne.anker.add(baueHilfslinien(KANTE_CM));
+    window.arPruefung = { buehne, erkennung, tracker }; // zum Untersuchen in der Konsole
+  }
   erkennung.setzeBrennweiteFaktor(leseBrennweite());
   if (DEBUG) richtePruefmodusEin();
   window.addEventListener('resize', anpassen);

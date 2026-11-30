@@ -99,7 +99,19 @@ Jedes Objekt ist ein Ordner `objekte/<name>/`. Alle Objekte stehen in `objekte/l
 
 - Die Kommentare (`// …`) stehen nur zur Erklärung hier; in den echten Dateien ist es
   reines JSON ohne Kommentare.
-- Standardwerte, wenn ein Feld fehlt: `groesse` 1,5 · `anker` "mitte" · `drehung` [0, 0, 0].
+- Standardwerte, wenn ein Feld fehlt: `groesse` 2,0 · `anker` "mitte" · `drehung` [0, 0, 0] ·
+  `tarnkappe` true.
+- Grundidee (nach dem ersten iPad-Test festgelegt): Die Schüler sehen das Objekt **anstelle**
+  des Würfels, nicht darauf. Darum ist `anker` "mitte" der Normalfall.
+
+### Tarnkappe
+
+Über den echten Würfel wird eine etwas größere unsichtbare Hülle (1,12 × Kantenlänge)
+gezeichnet, und zwar vor dem Objekt. Ihr Shader füllt jede Stelle mit dem Kamerabild, das
+knapp außerhalb des Würfelumrisses liegt: radial vom Würfelmittelpunkt nach außen,
+über mehrere Punkte gemittelt, also unscharf. Dadurch verschwindet der Würfel samt Markern
+optisch im Hintergrund, und das Objekt liegt darüber. Halten Finger den Würfel, werden auch sie
+unter der Hülle verwischt. Pro Objekt abschaltbar mit `"tarnkappe": false`.
 - `punkt` ist in Modellkoordinaten nach dem Einpassen auf `groesse` angegeben (−0,5 … 0,5
   pro Achse bezogen auf die Objektgröße).
 - `schritte[].animation` ist der Name eines Animations-Clips aus der `.glb` **oder** einer
@@ -117,7 +129,7 @@ selbst wird dafür nicht geändert.
 1. Link oder QR-Code öffnen → Startbildschirm mit Objekttitel, Fach und Knopf
    **„AR starten“** (ein Tippen ist für die Kamerafreigabe in Safari nötig).
 2. Kamerabild im Vollbild, Hinweis „Halte den Würfel ins Bild“.
-3. Würfel erkannt → Objekt erscheint auf dem Würfel und folgt ihm.
+3. Würfel erkannt → Objekt erscheint anstelle des Würfels und folgt ihm.
 4. Leiste unten: **Beschriftungen** ein/aus · **Schritte** ◀ ▶ / ▶ Abspielen · **3D-Ansicht**.
 5. Teil antippen → Infokarte. Würfel verloren → Objekt blendet aus, Hinweis erscheint wieder.
 
