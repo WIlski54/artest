@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { SEITEN } from '../js/wuerfel-geometrie.js';
 
-export async function starteSimulation({ breite = 640, hoehe = 480, abstandCm = 38 } = {}) {
+export async function starteSimulation({ breite = 640, hoehe = 480, abstandCm = 38, kanteCm = 6, brennweiteFaktor = 1 } = {}) {
   const dict = new AR.Dictionary('ARUCO_MIP_36h12');
   const sc = document.createElement('canvas');
   sc.width = breite;
@@ -21,7 +21,8 @@ export async function starteSimulation({ breite = 640, hoehe = 480, abstandCm = 
   bx.fillStyle = '#4a6b4f';
   bx.fillRect(0, 48, 64, 16);
   szene.background = new THREE.CanvasTexture(bg);
-  const kamera = new THREE.PerspectiveCamera((2 * Math.atan(hoehe / 2 / breite) * 180) / Math.PI, breite / hoehe, 1, 500);
+  // Echte Kamera der Simulation: Brennweite = brennweiteFaktor · Bildbreite (die App nimmt 1,0 an)
+  const kamera = new THREE.PerspectiveCamera((2 * Math.atan(hoehe / 2 / (breite * brennweiteFaktor)) * 180) / Math.PI, breite / hoehe, 1, 500);
   const wuerfel = new THREE.Group();
   wuerfel.position.set(0, 0, -abstandCm);
   szene.add(wuerfel);
@@ -36,10 +37,11 @@ export async function starteSimulation({ breite = 640, hoehe = 480, abstandCm = 
     x.drawImage(img, 0, 0, 200, 200);
     const tex = new THREE.CanvasTexture(c);
     tex.magFilter = THREE.NearestFilter;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: tex }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(kanteCm, kanteCm), new THREE.MeshBasicMaterial({ map: tex }));
     const R = SEITEN[id].rot;
     m.matrixAutoUpdate = false;
-    m.matrix.set(R[0][0], R[0][1], R[0][2], R[0][2] * 3, R[1][0], R[1][1], R[1][2], R[1][2] * 3, R[2][0], R[2][1], R[2][2], R[2][2] * 3, 0, 0, 0, 1);
+    const h = kanteCm / 2;
+    m.matrix.set(R[0][0], R[0][1], R[0][2], R[0][2] * h, R[1][0], R[1][1], R[1][2], R[1][2] * h, R[2][0], R[2][1], R[2][2], R[2][2] * h, 0, 0, 0, 1);
     wuerfel.add(m);
   }
   const steuerung = { wuerfel, angehalten: false, t: 0 };
