@@ -8,6 +8,7 @@
   @page { size: A4 landscape; margin: 12mm; } /* Rand, damit kein Drucker verkleinern muss */
   html, body { margin: 0; background: #e9edf2; font-family: system-ui, -apple-system, sans-serif; color: #1b232d; }
   .leiste { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px; }
+  .leiste select { font: 1rem system-ui; padding: 8px; border-radius: 8px; }
   .leiste button { font: 600 1rem system-ui; padding: 10px 18px; border: 0; border-radius: 8px; background: #2f81f7; color: #fff; }
   .seite { display: block; width: calc(100% - 32px); max-width: 1100px; height: auto; margin: 0 auto 24px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
   @media print {
@@ -22,6 +23,15 @@
 <body>
 <div class="leiste">
   <button type="button" id="drucken">Drucken</button>
+  <label>Würfelkante
+    <select id="kante">
+      <option value="6">6 cm – Faltwürfel aus Papier</option>
+      <option value="5.5">5,5 cm</option>
+      <option value="5">5 cm – z. B. Styropor- oder Holzwürfel</option>
+      <option value="4.5">4,5 cm</option>
+      <option value="4">4 cm</option>
+    </select>
+  </label>
   <span>Im Druckdialog <b>Querformat</b> und Skalierung <b>„100 %“</b> bzw. <b>„Tatsächliche Größe“</b> wählen, nicht „An Seite anpassen“. Danach das Kontrollmaß nachmessen: genau 5 cm. Ist es kleiner, bitte neu drucken.</span>
 </div>
 <svg class="seite" id="seite1" viewBox="0 0 273 186" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -29,7 +39,16 @@
 <script type="module">
 import { KANTE_CM, SEITEN } from './js/wuerfel-geometrie.js';
 
-const K = KANTE_CM * 10; // Kante in mm
+// Kantenlänge in mm: ?kante=<cm> (z. B. 5 für einen fertigen 5-cm-Würfel). Die App braucht keine
+// Einstellung dafür: Das Verhältnis Muster zu Seite bleibt gleich, die Kamera sieht dasselbe Bild.
+const wunsch = parseFloat(new URLSearchParams(location.search).get('kante'));
+const KANTE = wunsch >= 3 && wunsch <= 6.2 ? wunsch : KANTE_CM; // größer passt nicht auf A4
+const K = KANTE * 10;
+const KANTE_TEXT = String(KANTE).replace('.', ',');
+const auswahl = document.getElementById('kante');
+auswahl.value = String(KANTE);
+if (auswahl.value !== String(KANTE)) auswahl.add(new Option(KANTE_TEXT + ' cm', String(KANTE), true, true));
+auswahl.addEventListener('change', () => { location.search = '?kante=' + auswahl.value; });
 const BREITE = 273, HOEHE = 186; // bedruckbare Fläche: A4 quer minus 12 mm Rand
 const LASCHE = 9;        // Laschentiefe in mm
 const woerterbuch = new AR.Dictionary('ARUCO_MIP_36h12');
@@ -93,19 +112,19 @@ const ox1 = (BREITE - (4 * K + LASCHE)) / 2, oy1 = (HOEHE - 3 * K) / 2;
 document.getElementById('seite1').innerHTML =
   netz(ox1, oy1, true) +
   texte(ox1 + 2 * K + 2, oy1 + 8, [
-    ['AR-Würfel · Faltvorlage', 6],
+    ['AR-Würfel · Faltvorlage ' + KANTE_TEXT + ' cm', 6],
     ['In Originalgröße (100 %) drucken, mattes Papier/Karton.', 3.2],
     ['Außen ausschneiden, gestrichelt falten,', 3.2],
     ['Laschen innen festkleben.', 3.2],
   ]) +
   kontrollmass(ox1 + 2 * K + 4, oy1 + 2 * K + 26);
 
-// Seite 2: Einzelmarker für einen fertigen 6-cm-Würfel
+// Seite 2: Einzelmarker zum Aufkleben auf einen fertigen Würfel
 const ox2 = (BREITE - 4 * K) / 2, oy2 = (HOEHE - 3 * K) / 2;
 document.getElementById('seite2').innerHTML =
   netz(ox2, oy2, false) +
   texte(ox2 + 2 * K + 2, oy2 + 8, [
-    ['AR-Würfel · Einzelne Marker (6-cm-Würfel)', 4.6],
+    ['AR-Würfel · Einzelne Marker (' + KANTE_TEXT + '-cm-Würfel)', 4.6],
     ['Quadrate ausschneiden und so aufkleben, wie sie', 3.2],
     ['im Kreuz liegen: Kanten, die sich im Kreuz', 3.2],
     ['berühren, berühren sich auch auf dem Würfel.', 3.2],
