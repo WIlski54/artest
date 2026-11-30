@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Erkennungstest</title>
+<script src="../lib/aruco/cv.js"></script>
+<script src="../lib/aruco/svd.js"></script>
+<script src="../lib/aruco/posit1.js"></script>
+<script src="../lib/aruco/aruco.js"></script>
+</head>
+<body>
+<pre id="aus">läuft …</pre>
+<script type="module">
+import { Erkennung } from '../js/erkennung.js';
+import { EINHEIT, quatAusMatrix, quatWinkel, rotZ } from '../js/mathe.js';
+
+const zeilen = [];
+function pruefe(name, ok, info = '') {
+  zeilen.push((ok ? 'PASS ' : 'FAIL ') + name + (info ? ' – ' + info : ''));
+}
+function winkelGrad(rot, soll) {
+  return (quatWinkel(quatAusMatrix(rot), quatAusMatrix(soll)) * 180) / Math.PI;
+}
+async function markerBild(id) {
+  const svg = new AR.Dictionary('ARUCO_MIP_36h12').generateSVG(id);
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  return img;
+}
+function szene(img, drehungGrad) {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 480;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 480);
+  x.imageSmoothingEnabled = false;
+  x.translate(320, 240);
+  x.rotate((drehungGrad * Math.PI) / 180); // positiv = im Uhrzeigersinn auf dem Bildschirm
+  x.drawImage(img, -100, -100, 200, 200);
+  return c;
+}
+
+const erk = new Erkennung({ breite: 480 });
+const img = await markerBild(0);
+
+let r = erk.analysiere(szene(img, 0));
+pruefe('frontal: genau ein Marker mit ID 0', r.marker.length === 1 && r.marker[0].id === 0, JSON.stringify(r.marker.map((m) => m.id)));
+if (r.marker[0]) {
+  const m = r.marker[0];
+  const w = winkelGrad(m.best.rot, EINHEIT);
+  pruefe('frontal: Drehung ≈ 0°', w < 5, w.toFixed(1) + '°');
+  // Marker 120 px breit im 480-px-Bild, Brennweite 480 px → 480 · 4,8 / 120 = 19,2 cm
+  pruefe('frontal: z ≈ −19,2 cm', Math.abs(m.best.pos[2] + 19.2) < 1, m.best.pos.map((v) => v.toFixed(2)).join(', '));
+  pruefe('frontal: mittig', Math.abs(m.best.pos[0]) < 0.5 && Math.abs(m.best.pos[1]) < 0.5);
+}
+
+r = erk.analysiere(szene(img, 90));
+if (r.marker[0]) {
+  const w = winkelGrad(r.marker[0].best.rot, rotZ(-90));
+  pruefe('90° im Uhrzeigersinn: Drehung um z ≈ −90°', w < 5, w.toFixed(1) + '°');
+} else {
+  pruefe('90° im Uhrzeigersinn: Marker gefunden', false);
+}
+
+document.getElementById('aus').textContent = zeilen.join('\n');
+document.title = zeilen.every((z) => z.startsWith('PASS')) ? 'OK' : 'FEHLER';
+</script>
+</body>
+</html>
