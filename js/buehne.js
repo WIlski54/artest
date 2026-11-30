@@ -24,6 +24,19 @@ export class Buehne {
     this.szene.add(sonne);
     this.einblendung = 0;
     this.tarnkappe = null;
+    this.modus = 'ar'; // 'ar' = Objekt am Würfel, 'studio' = Objekt fest in der Bildmitte
+    this.studioGroesseCm = 12; // so hoch soll das Objekt im Studio etwa sein …
+    this.studioAnteil = 0.42; // … bezogen auf diesen Anteil der Bildhöhe
+  }
+
+  setzeModus(modus) {
+    this.modus = modus;
+    if (this.tarnkappe) this.tarnkappe.visible = modus === 'ar';
+  }
+
+  studioAbstand() {
+    const tanHalb = Math.tan(THREE.MathUtils.degToRad(this.kamera.fov / 2));
+    return this.studioGroesseCm / (this.studioAnteil * 2 * tanHalb);
   }
 
   // bildBreite/-Hoehe und brennweitePx beziehen sich auf das Erkennungsbild;
@@ -53,7 +66,7 @@ export class Buehne {
   }
 
   aktualisiereTarnkappe() {
-    if (!this.tarnkappe || !this.anker.visible) return;
+    if (!this.tarnkappe || !this.tarnkappe.visible || !this.anker.visible) return;
     if (-this.anker.position.z <= 1) return; // Kamera schaut nach −z
     this.anker.updateMatrixWorld(true);
     const w = this.canvas.width, h = this.canvas.height;
@@ -73,7 +86,8 @@ export class Buehne {
   // lage: Ergebnis von WuerfelTracker.update. Das Objekt wächst über ca. 150 ms ein bzw. schrumpft aus.
   zeigeLage(lage, dtMs) {
     if (lage.sichtbar) {
-      this.anker.position.fromArray(lage.position);
+      if (this.modus === 'studio') this.anker.position.set(0, 0, -this.studioAbstand());
+      else this.anker.position.fromArray(lage.position);
       this.anker.quaternion.fromArray(lage.quaternion);
     }
     const ziel = lage.sichtbar ? 1 : 0;

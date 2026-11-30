@@ -13,3 +13,6 @@ html, body { margin: 0; height: 100%; background: #0d1117; color: #e6edf3; font-
 .hinweis.weg { opacity: 0; }
 .debug-panel { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 8px; background: rgba(0, 0, 0, .65); font: 13px/1.4 ui-monospace, Menlo, monospace; }
 .debug-panel input { vertical-align: middle; }
+.modus-knopf { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 10px 16px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 12px; background: rgba(0, 0, 0, .6); color: #fff; font: 600 1rem system-ui, sans-serif; }
+.ar.studio { background: radial-gradient(ellipse at 50% 40%, #3a4a5e 0%, #1a2230 60%, #0d1117 100%); }
+.ar.studio video, .ar.studio #debug-ebene { opacity: 0; } /* Video läuft für die Erkennung weiter */

@@ -100,10 +100,13 @@ Jedes Objekt ist ein Ordner `objekte/<name>/`. Alle Objekte stehen in `objekte/l
 - Die Kommentare (`// …`) stehen nur zur Erklärung hier; in den echten Dateien ist es
   reines JSON ohne Kommentare.
 - Standardwerte, wenn ein Feld fehlt: `groesse` 1,2 · `anker` "mitte" · `drehung` [0, 0, 0] ·
-  `tarnkappe` true.
+  `sockel` keiner.
 - Grundidee (nach den iPad-Tests festgelegt): Die Schüler sehen das Objekt **anstelle** des
-  Würfels, und der Würfel ist ganz ausgeblendet. Das Objekt hat darum etwa Würfelgröße, damit
-  es beim Drehen im Bild bleibt. `anker` "mitte" ist der Normalfall.
+  Würfels. Das Objekt ist undurchsichtig und etwas größer als der Würfel (ca. 1,1–1,3 Kanten),
+  sodass es ihn umhüllt und verdeckt – ohne Zusatzrechnung, genauso flüssig wie ein Objekt
+  auf dem Würfel. Schmale Objekte bekommen einen Sockel (siehe unten).
+- `sockel`: "podest" (Stein), "erde" (Erdscholle mit Gras) oder "holz" (Holzkiste). Der Sockel
+  ist ein Block von 1,12 Kanten, der den Würfel umschließt; das Objekt steht auf seiner Oberseite.
 - `punkt` ist in Modellkoordinaten nach dem Einpassen auf `groesse` angegeben (−0,5 … 0,5
   pro Achse bezogen auf die Objektgröße).
 - `schritte[].animation` ist der Name eines Animations-Clips aus der `.glb` **oder** einer
@@ -116,17 +119,20 @@ Jedes Objekt ist ein Ordner `objekte/<name>/`. Alle Objekte stehen in `objekte/l
 Ein neues Objekt braucht nur einen neuen Ordner und einen Eintrag in `liste.json`. Die App
 selbst wird dafür nicht geändert.
 
-### Tarnkappe
+### Verworfen: Tarnkappe
 
-Über den echten Würfel wird ein Kasten von 1,15 × Kantenlänge gezeichnet, und zwar vor dem
-Objekt (Reserve für Bewegung und Papierkanten). Jedes Bild wird sein Umriss auf dem Bildschirm
-als konvexes Vieleck berechnet (`konvexeHuelle` der 8 projizierten Ecken). Der Shader füllt
-jede Stelle mit dem Kamerabild knapp außerhalb dieses Umrisses: radial vom Würfelmittelpunkt
-nach außen, über mehrere Punkte gemittelt, also unscharf. Als Bild dient das kleine
-Erkennungsbild (480 px breit, nur bei neuer Erkennung hochgeladen). Das volle Kamerabild in jedem
-Bild als Textur hochzuladen, hat das Schul-iPad spürbar ausgebremst. So verschwindet der Würfel
-samt Markern, und das Objekt liegt darüber. Finger am Würfel werden unter dem Kasten verwischt.
-Pro Objekt abschaltbar mit `"tarnkappe": false`, zum Vergleich auch über `?tarnkappe=0`.
+Versucht wurde, den Würfel mit einer „Tarnkappe“ (Kasten über dem Würfel, gefüllt mit dem
+unscharfen Kamerabild außerhalb seines Umrisses) unsichtbar zu machen. Auf dem Schul-iPad lief
+das deutlich schlechter als ohne. Die Tarnkappe bleibt nur zum Vergleich über `?tarnkappe=1`
+erhalten und ist sonst aus.
+
+### Studio-Ansicht
+
+Zweiter Modus, in der AR-Ansicht per Knopf umschaltbar: Das Kamerabild wird ausgeblendet
+(Video unsichtbar, läuft aber für die Erkennung weiter), dahinter ein ruhiger Hintergrund.
+Das Objekt steht fest in der Bildmitte und übernimmt nur die **Drehung** des Würfels; der Würfel
+dient als Drehgriff. Kein echtes AR, dafür garantiert ohne sichtbaren Würfel und ohne Wackeln
+durch die Handposition.
 
 ## Bedienung (Schüler)
 
@@ -134,7 +140,7 @@ Pro Objekt abschaltbar mit `"tarnkappe": false`, zum Vergleich auch über `?tarn
    **„AR starten“** (ein Tippen ist für die Kamerafreigabe in Safari nötig).
 2. Kamerabild im Vollbild, Hinweis „Halte den Würfel ins Bild“.
 3. Würfel erkannt → Objekt erscheint anstelle des Würfels und folgt ihm.
-4. Leiste unten: **Beschriftungen** ein/aus · **Schritte** ◀ ▶ / ▶ Abspielen · **3D-Ansicht**.
+4. Leiste unten: **Beschriftungen** ein/aus · **Schritte** ◀ ▶ / ▶ Abspielen · **Studio/Kamera** · **3D-Ansicht**.
 5. Teil antippen → Infokarte. Würfel verloren → Objekt blendet aus, Hinweis erscheint wieder.
 
 Bedienelemente groß genug für Finger (mind. 44 × 44 pt), gut lesbar über dem Kamerabild

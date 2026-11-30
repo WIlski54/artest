@@ -3,14 +3,17 @@ import { starteKamera } from './kamera.js';
 import { Erkennung } from './erkennung.js';
 import { WuerfelTracker } from './wuerfel-tracker.js';
 import { Buehne } from './buehne.js';
-import { baueTestobjekt, baueHilfslinien } from './testobjekt.js';
+import { baueHilfslinien } from './hilfslinien.js';
 import { baueTarnkappe } from './tarnkappe.js';
+import { DEMO_OBJEKTE } from './demo-objekte.js';
 import { KANTE_CM } from './wuerfel-geometrie.js';
 
 const $ = (id) => document.getElementById(id);
 const PARAMETER = new URLSearchParams(location.search);
 const DEBUG = PARAMETER.get('debug') === '1';
-const TARNKAPPE = PARAMETER.get('tarnkappe') !== '0';
+const TARNKAPPE = PARAMETER.get('tarnkappe') === '1'; // nur noch zum Vergleich
+const OBJEKT = DEMO_OBJEKTE[PARAMETER.get('objekt')] || DEMO_OBJEKTE.haus;
+$('start-titel').textContent = OBJEKT.titel;
 const ERKENNUNG_ABSTAND_MS = 33;
 const SPEICHER_BRENNWEITE = 'ar-wuerfel-brennweite';
 
@@ -137,7 +140,14 @@ $('start-knopf').addEventListener('click', async () => {
   $('start').hidden = true;
   buehne = new Buehne($('buehne'));
   if (TARNKAPPE) buehne.setzeTarnkappe(baueTarnkappe(erkennung.canvas, KANTE_CM));
-  buehne.inhalt.add(baueTestobjekt(KANTE_CM));
+  buehne.inhalt.add(OBJEKT.baue(KANTE_CM));
+  buehne.studioGroesseCm = KANTE_CM * 1.8;
+  $('modus-knopf').addEventListener('click', () => {
+    const studio = buehne.modus !== 'studio';
+    buehne.setzeModus(studio ? 'studio' : 'ar');
+    $('ar').classList.toggle('studio', studio);
+    $('modus-knopf').textContent = studio ? 'Kamera-Ansicht' : 'Studio-Ansicht';
+  });
   if (DEBUG) {
     buehne.anker.add(baueHilfslinien(KANTE_CM));
     window.arPruefung = { buehne, erkennung, tracker }; // zum Untersuchen in der Konsole
