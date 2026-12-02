@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Labor: Handverfolgung</title>
+<link rel="stylesheet" href="hand.css">
+<script type="importmap">{ "imports": { "three": "../../lib/three/three.module.min.js" } }</script>
+<script type="module" src="js/haupt.js"></script>
+</head>
+<body>
+<section id="start" class="start">
+  <h1>Labor: Handverfolgung</h1>
+  <p>Daumen und Zeigefinger zusammen greifen das Wassermolekül. Bewege und drehe die Hand – öffnen lässt es los.</p>
+  <div class="start-knoepfe">
+    <button id="start-front" class="start-knopf" type="button">Frontkamera</button>
+    <button id="start-rueck" class="start-knopf" type="button">Rückkamera</button>
+  </div>
+  <p id="start-status" class="status"></p>
+  <p id="start-fehler" class="fehler" hidden></p>
+  <p class="klein">Machbarkeitstest · alles läuft auf dem Gerät, kein Bild verlässt das iPad.<br>
+    <a href="../../index.html">Zur AR-Würfel-Übersicht</a></p>
+</section>
+
+<section id="labor" class="labor" hidden>
+  <div id="rahmen" class="rahmen">
+    <video id="video" playsinline muted></video>
+    <canvas id="buehne"></canvas>
+    <canvas id="punkte"></canvas>
+  </div>
+  <pre id="anzeige" class="anzeige">–</pre>
+  <div id="hinweis" class="hinweis"></div>
+  <div id="meldung" class="meldung" role="status" hidden></div>
+  <nav class="leiste">
+    <button id="knopf-kamera" type="button">Kamera wechseln</button>
+    <button id="knopf-mitte" type="button">Molekül zurück</button>
+    <button id="knopf-einstellungen" type="button">Leistung</button>
+  </nav>
+  <div id="einstellungen" class="einstellungen" hidden>
+    <div class="einstellungen-kopf">
+      <h2>Leistung</h2>
+      <button id="einstellungen-zu" type="button" aria-label="Schließen">×</button>
+    </div>
+    <div id="einstellungs-gruppen"></div>
+    <p class="klein">Kleineres Erkennungsbild und weniger Erkennungen pro Sekunde entlasten ältere iPads. Die Messwerte oben links werden nach jeder Änderung neu gezählt.</p>
+  </div>
+</section>
+</body>
+</html>
